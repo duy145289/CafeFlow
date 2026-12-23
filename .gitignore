@@ -23,3 +23,7 @@ nbproject/
 # OS
 Thumbs.db
 .DS_Store
+
+# Trang giới thiệu: tài liệu được chép vào lúc deploy (scripts/mac-deploy-site.sh)
+site/docs/
+site/mo-hinh.html

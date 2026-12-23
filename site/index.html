@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CaféFlow · Hệ thống gọi món & quản lý quán cà phê qua mạng LAN</title>
+<meta name="description" content="CaféFlow: đồ án Lập trình Mạng (HUTECH). Hệ thống client–server Java 21 thuần cho quán cà phê: gọi món qua QR, Web POS, pha chế real-time, chuyển/gộp bàn, voucher, VietQR, báo cáo doanh thu. TCP · HTTP · RMI · UDP Multicast.">
+<meta property="og:title" content="CaféFlow · Gọi món & quản lý quán cà phê qua mạng LAN">
+<meta property="og:description" content="Đồ án Lập trình Mạng HUTECH: Java 21 thuần, 4 giao thức TCP · HTTP · RMI · UDP Multicast.">
+<meta property="og:image" content="img/desk-manager.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b5652f'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='700' font-size='26' fill='white' text-anchor='middle'%3ECF%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --espresso:#231b16; --espresso-2:#33271f; --caramel:#b5652f; --caramel-2:#d0864f;
+  --cream:#f6f1ea; --paper:#fffdfa; --line:#e7ddd1; --ink:#241c17; --muted:#6f6359;
+  --green:#1f6b3d; --blue:#1d5fbf; --red:#b3322a; --amber:#b9770e;
+  --radius:16px; --shadow:0 1px 2px rgba(36,28,23,.06),0 8px 24px rgba(36,28,23,.07);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--cream);line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--caramel)}
+img{max-width:100%;display:block}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+h1,h2,h3{line-height:1.25;margin:0}
+h2{font-size:clamp(26px,3.2vw,34px);letter-spacing:-.01em}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--caramel);margin-bottom:10px}
+.lead{color:var(--muted);font-size:17px;max-width:720px;margin:12px 0 0}
+section{padding:88px 0}
+section.alt{background:var(--paper);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:50;background:rgba(35,27,22,.94);backdrop-filter:saturate(1.4) blur(10px);color:#fff}
+.nav .wrap{display:flex;align-items:center;gap:20px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:17px}
+.mark{width:34px;height:34px;border-radius:9px;background:var(--caramel);display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;flex:none}
+.nav ul{display:flex;gap:4px;list-style:none;margin:0 0 0 auto;padding:0}
+.nav ul a{color:#e9dfd4;text-decoration:none;font-size:14px;padding:8px 12px;border-radius:8px}
+.nav ul a:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav .gh{background:#fff;color:var(--espresso)!important;font-weight:600}
+@media (max-width:900px){.nav ul li:not(.keep){display:none}}
+
+/* hero */
+.hero{background:var(--espresso);color:#f4ece3;padding:72px 0 0;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:end}
+.hero h1{font-size:clamp(32px,4.2vw,48px);letter-spacing:-.02em;color:#fff}
+.hero h1 em{font-style:normal;color:var(--caramel-2)}
+.hero p{color:#cfc2b5;font-size:18px;margin:18px 0 0;max-width:560px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.18);color:#eadfd3}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:30px 0 64px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid transparent;cursor:pointer;font-family:inherit}
+.btn.primary{background:var(--caramel);color:#fff}
+.btn.primary:hover{background:#a3582a}
+.btn.ghost{border-color:rgba(255,255,255,.25);color:#fff;background:transparent}
+.btn.ghost:hover{background:rgba(255,255,255,.07)}
+.btn.dark{background:var(--espresso);color:#fff}
+.btn.line{border-color:var(--line);background:#fff;color:var(--ink)}
+.hero-shots{position:relative;height:420px}
+.hero-shots .desk{position:absolute;right:-170px;bottom:0;width:720px;border-radius:12px 12px 0 0;box-shadow:0 -10px 60px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.1);border-bottom:0}
+.hero-shots .phone{position:absolute;left:10px;bottom:-40px;width:200px;border-radius:28px;border:7px solid #0f0b09;box-shadow:0 20px 50px rgba(0,0,0,.5);overflow:hidden;background:#fff}
+@media (max-width:900px){.hero .wrap{grid-template-columns:1fr}.hero-shots{height:300px}.hero-shots .desk{width:520px;right:-160px}.hero-shots .phone{width:150px}}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-top:-1px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:30px;letter-spacing:-.02em;color:var(--espresso)}
+.stat span{color:var(--muted);font-size:14px}
+@media (max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+/* flow */
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px;align-items:center}
+.flow .step{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600}
+.flow .step:not(:last-child)::after{content:'→';color:var(--caramel);font-weight:700;margin-left:10px}
+
+/* architecture */
+.arch{display:grid;grid-template-columns:1fr 1.15fr 0.9fr;gap:20px;margin-top:40px;align-items:stretch}
+.col h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:12px}
+.node{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.node strong{display:block;font-size:15px}
+.node small{color:var(--muted);font-size:13px}
+.proto{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;margin-top:6px;margin-right:4px}
+.p-http{background:#fbeee3;color:#9a4f1f}.p-tcp{background:#e4edfb;color:#1d4f9c}.p-rmi{background:#e6f3ea;color:#1f6b3d}.p-udp{background:#f6e6f3;color:#86307a}
+.server{background:var(--espresso);color:#f4ece3;border-radius:18px;padding:22px;height:100%;display:flex;flex-direction:column;gap:12px}
+.server .t{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;color:#fff}
+.port{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px}
+.port .num{font-family:"SF Mono",Menlo,Consolas,monospace;font-weight:700;color:var(--caramel-2);font-size:15px}
+.port .what{font-size:14px;color:#fff;font-weight:600}
+.port .how{grid-column:2;font-size:13px;color:#bfb2a5}
+@media (max-width:900px){.arch{grid-template-columns:1fr}}
+
+/* features */
+.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.role{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow)}
+.role .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;margin-bottom:14px}
+.role .ic svg{width:22px;height:22px}
+.role h3{font-size:18px;margin-bottom:8px}
+.role ul{margin:0;padding-left:18px;color:#4b4038;font-size:15px}
+.role li{margin:4px 0}
+.role.new{border-color:#e7c7a9}
+.tag-new{font-size:11px;font-weight:700;background:#fbeee3;color:#9a4f1f;padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:middle}
+@media (max-width:900px){.roles{grid-template-columns:1fr}}
+
+/* gallery */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:32px 0 20px}
+.tab{border:1px solid var(--line);background:#fff;padding:9px 16px;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer;color:var(--muted);font-family:inherit}
+.tab.on{background:var(--espresso);border-color:var(--espresso);color:#fff}
+.gal{display:none;grid-template-columns:repeat(2,1fr);gap:18px}
+.gal.on{display:grid}
+.gal.phones{grid-template-columns:repeat(2,minmax(0,300px));justify-content:start}
+figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);cursor:zoom-in}
+figure img{width:100%;height:auto;border-bottom:1px solid var(--line)}
+figure.ph img{max-height:560px;object-fit:cover;object-position:top}
+figcaption{padding:12px 16px;font-size:14px;color:#4b4038}
+figcaption b{color:var(--ink)}
+@media (max-width:800px){.gal{grid-template-columns:1fr}}
+.lb{position:fixed;inset:0;background:rgba(20,15,12,.88);display:none;align-items:center;justify-content:center;z-index:100;padding:24px;cursor:zoom-out}
+.lb.on{display:flex}
+.lb img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+
+/* demo */
+.demo{display:grid;grid-template-columns:380px 1fr;gap:48px;margin-top:40px;align-items:start}
+@media (max-width:900px){.demo{grid-template-columns:1fr}}
+.phone-frame{width:360px;max-width:100%;height:720px;border-radius:44px;background:#0f0b09;padding:12px;box-shadow:0 30px 60px rgba(36,28,23,.25);margin:0 auto}
+.screen{height:100%;border-radius:34px;background:#f6f1ea;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.scr-head{padding:22px 18px 10px;background:#f6f1ea;border-bottom:1px solid var(--line)}
+.scr-head .row{display:flex;justify-content:space-between;align-items:center}
+.scr-head h4{margin:0;font-size:20px}
+.scr-head small{color:var(--muted);font-size:13px}
+.callbtn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#ece4da;border-radius:12px;padding:3px;margin-top:12px}
+.seg button{border:0;background:transparent;padding:7px;border-radius:9px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;font-family:inherit}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.badge[hidden]{display:none}
+.badge{display:inline-block;min-width:18px;padding:0 6px;border-radius:9px;background:#dbe8fb;color:var(--blue);font-size:11px;margin-left:4px}
+.scr-body{flex:1;overflow-y:auto;padding:12px 14px 90px}
+.search{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;background:#fff;font-family:inherit}
+.cats{display:flex;gap:6px;overflow-x:auto;margin:10px 0;padding-bottom:2px}
+.cats button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;color:var(--muted);cursor:pointer;font-family:inherit}
+.cats button.on{background:var(--espresso);color:#fff;border-color:var(--espresso)}
+.item{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+.item .thumb{width:48px;height:48px;border-radius:12px;background:#f8e9dc;display:grid;place-items:center;flex:none;color:var(--caramel)}
+.item .thumb svg{width:24px;height:24px}
+.item .info{flex:1;min-width:0}
+.item .info b{font-size:14px;display:block}
+.item .info p{margin:1px 0 2px;font-size:12px;color:var(--muted);line-height:1.35}
+.item .info span{font-size:13px;font-weight:700}
+.add{width:34px;height:34px;border-radius:10px;border:0;background:var(--caramel);color:#fff;font-size:20px;cursor:pointer;flex:none;line-height:1}
+.cartbar{position:absolute;left:12px;right:12px;bottom:14px;background:var(--espresso);color:#fff;border-radius:14px;padding:12px 14px;display:none;justify-content:space-between;align-items:center;cursor:pointer;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.cartbar.on{display:flex}
+.sheet-bg{position:absolute;inset:0;background:rgba(20,15,12,.45);display:none;z-index:5}
+.sheet-bg.on{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;max-height:86%;overflow-y:auto;padding:18px 16px 16px;z-index:6;transform:translateY(105%);transition:transform .25s ease}
+.sheet.on{transform:none}
+.sheet h5{margin:0;font-size:17px}
+.sheet .sub{color:var(--muted);font-size:13px;margin:2px 0 10px}
+.og{margin:12px 0}
+.og .lbl{font-size:13px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between}
+.og .lbl i{font-style:normal;font-weight:500;color:var(--muted)}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;font-size:13px;cursor:pointer;font-family:inherit}
+.opts button.on{border-color:var(--caramel);background:#fbeee3;color:#8a4518;font-weight:600}
+.qty{display:flex;align-items:center;gap:10px}
+.qty button{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:#fff;font-size:16px;cursor:pointer}
+.full{width:100%;justify-content:center;margin-top:12px}
+.line{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.line small{display:block;color:var(--muted);font-size:12px}
+.tot{display:flex;justify-content:space-between;font-size:14px;margin-top:6px}
+.tot.big{font-size:17px;font-weight:800;color:var(--caramel)}
+.vrow{display:flex;gap:6px;margin-top:10px}
+.vrow input{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;text-transform:uppercase;font-family:inherit}
+.vrow button{border:0;background:var(--espresso);color:#fff;border-radius:10px;padding:0 12px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.vmsg{font-size:12px;margin-top:5px}
+.order{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.order .h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;margin-bottom:6px}
+.pill{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
+.st0{background:#fdf1dc;color:var(--amber)}.st1{background:#e4edfb;color:var(--blue)}.st2{background:#e6f3ea;color:var(--green)}.st3{background:#ece7e1;color:#5d5249}
+.timeline{display:flex;gap:4px;margin-top:8px}
+.timeline i{flex:1;height:4px;border-radius:2px;background:#ece4da}
+.timeline i.on{background:var(--caramel)}
+.empty{text-align:center;color:var(--muted);font-size:13px;padding:40px 10px}
+.toast{position:absolute;left:50%;top:16px;transform:translate(-50%,-80px);background:var(--espresso);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;z-index:9;transition:transform .25s;white-space:nowrap}
+.toast.on{transform:translate(-50%,0)}
+.explain{display:flex;flex-direction:column;gap:14px}
+.ex{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;transition:border-color .2s,box-shadow .2s}
+.ex.hl{border-color:var(--caramel);box-shadow:0 0 0 3px rgba(181,101,47,.12)}
+.ex b{display:block;font-size:15px;margin-bottom:2px}
+.ex p{margin:0;font-size:14px;color:#4b4038}
+.ex code,.mono{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12.5px;background:#f3ece4;padding:1px 6px;border-radius:5px}
+.note{font-size:13px;color:var(--muted)}
+
+/* docs */
+.docs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:36px}
+.doc{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;text-decoration:none;color:var(--ink);box-shadow:var(--shadow);transition:transform .15s,border-color .15s}
+.doc:hover{transform:translateY(-2px);border-color:#d8b998}
+.doc .ft{width:44px;height:52px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800;flex:none}
+.doc b{display:block;font-size:15px}
+.doc small{color:var(--muted);font-size:13px}
+@media (max-width:900px){.docs{grid-template-columns:1fr}}
+
+/* run */
+.run{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:32px}
+.term{background:#1b1512;color:#eadfd3;border-radius:14px;padding:18px 20px;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13.5px;line-height:1.8;overflow-x:auto}
+.term .c{color:#8f8173}
+.term .os{font-family:-apple-system,"Segoe UI",sans-serif;font-weight:700;color:#fff;font-size:14px;margin-bottom:6px}
+@media (max-width:900px){.run{grid-template-columns:1fr}}
+.callout{margin-top:22px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:15px;color:#4b4038}
+
+/* team */
+.team{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:32px}
+.person{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;gap:14px;align-items:center}
+.av{width:48px;height:48px;border-radius:50%;background:#f8e9dc;color:var(--caramel);display:grid;place-items:center;font-weight:800;flex:none}
+.person b{display:block}
+.person small{color:var(--muted)}
+@media (max-width:900px){.team{grid-template-columns:1fr}}
+footer{background:var(--espresso);color:#bfb2a5;padding:36px 0;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+footer a{color:#eadfd3}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><span class="mark">CF</span>CaféFlow</a>
+    <ul>
+      <li><a href="#kien-truc">Kiến trúc</a></li>
+      <li><a href="#tinh-nang">Tính năng</a></li>
+      <li><a href="#giao-dien">Giao diện</a></li>
+      <li class="keep"><a href="#demo">Thử gọi món</a></li>
+      <li><a href="#tai-lieu">Tài liệu</a></li>
+      <li class="keep"><a class="gh" href="https://github.com/duy145289/CafeFlow" target="_blank" rel="noopener">GitHub</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow" style="color:#d9a273">Đồ án Lập trình Mạng · HUTECH</div>
+      <h1>Gọi món và vận hành quán cà phê <em>qua mạng LAN</em>, viết bằng Java thuần.</h1>
+      <p>Khách quét mã QR trên bàn để đặt món. Nhân viên phục vụ, pha chế và thu ngân thấy đơn ngay lập tức. Chủ quán xem doanh thu từ xa. Tất cả chạy trên một server Java 21, không dùng thư viện ngoài.</p>
+      <div class="chips">
+        <span class="chip">TCP Socket</span><span class="chip">HTTP trên ServerSocket</span><span class="chip">Java RMI</span><span class="chip">UDP Multicast</span><span class="chip">Swing + Java2D</span><span class="chip">VietQR NAPAS 247</span>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="#demo">Thử gọi món ngay</a>
+        <a class="btn ghost" href="mo-hinh.html">Xem mô hình tổng thể</a>
+        <a class="btn ghost" href="#tai-lieu">Tải báo cáo &amp; slide</a>
+      </div>
+    </div>
+    <div class="hero-shots" aria-hidden="true">
+      <img class="desk" src="img/desk-manager.jpg" alt="">
+      <img class="phone" src="img/web-menu.jpg" alt="">
+    </div>
+  </div>
+</header>
+
+<section style="padding-top:40px">
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><b>4</b><span>giao thức mạng chạy song song</span></div>
+      <div class="stat"><b>12</b><span>bàn, mỗi bàn một mã QR riêng</span></div>
+      <div class="stat"><b>41/41</b><span>bài kiểm thử tự động đạt</span></div>
+      <div class="stat"><b>76</b><span>file Java, khoảng 17.900 dòng</span></div>
+      <div class="stat"><b>0</b><span>thư viện bên ngoài</span></div>
+    </div>
+    <div class="flow" aria-label="Quy trình phục vụ">
+      <span class="step">Quét QR / mở bàn</span><span class="step">Chọn món &amp; tùy chỉnh</span><span class="step">Quầy pha chế</span><span class="step">Giao món</span><span class="step">Chuyển / gộp bàn</span><span class="step">Voucher · Tiền mặt · VietQR</span><span class="step">Báo cáo doanh thu</span>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="kien-truc">
+  <div class="wrap">
+    <div class="eyebrow">Kiến trúc</div>
+    <h2>Một server, bốn cổng, mỗi loại thiết bị một giao thức</h2>
+    <p class="lead">Mỗi giao thức được dùng đúng chỗ nó mạnh nhất. Toàn bộ phần mạng bám theo giáo trình Lập trình Mạng (Bài 1–9) và tự cài đặt, kể cả web server HTTP.</p>
+
+    <div class="arch">
+      <div class="col">
+        <h3>Thiết bị trong quán</h3>
+        <div class="node"><strong>Điện thoại khách</strong><small>Quét QR trên bàn, xem menu, gọi món, gọi nhân viên</small><br><span class="proto p-http">HTTP :8080</span></div>
+        <div class="node"><strong>Web POS nhân viên</strong><small>Điện thoại / iPad, đăng nhập theo vai trò</small><br><span class="proto p-http">HTTP :8080</span></div>
+        <div class="node"><strong>App Desktop nhân viên</strong><small>Phục vụ · Pha chế · Thu ngân (Swing)</small><br><span class="proto p-tcp">TCP :8888</span><span class="proto p-udp">UDP Multicast</span></div>
+        <div class="node"><strong>Tab Quản lý</strong><small>Báo cáo, thực đơn, voucher, phân quyền</small><br><span class="proto p-rmi">RMI :1099</span></div>
+      </div>
+      <div class="server">
+        <div class="t"><span class="mark">CF</span>CaféFlow Server</div>
+        <div class="port"><span class="num">8888</span><span class="what">TCP ServerSocket</span><span class="how">Một luồng / client, ObjectStream, đẩy sự kiện (push) tức thì khi có đơn mới</span></div>
+        <div class="port"><span class="num">8080</span><span class="what">HTTP tự viết</span><span class="how">Phân tích request thủ công, phục vụ Web QR, Web POS, API JSON, trang in 12 mã QR</span></div>
+        <div class="port"><span class="num">1099</span><span class="what">Java RMI</span><span class="how">CafeAdminService: báo cáo, biểu đồ, cấu hình ngân hàng, nhật ký hệ thống</span></div>
+        <div class="port"><span class="num">9876</span><span class="what">UDP Multicast</span><span class="how">Nhóm 239.255.10.10: phát tín hiệu cập nhật để mọi máy tự đồng bộ</span></div>
+        <div class="port" style="grid-template-columns:1fr"><span class="how" style="grid-column:1">Chống tạo đơn trùng bằng requestId + SHA-256 · khóa QR theo thiết bị (HTTP 409) · ghi dữ liệu nguyên tử</span></div>
+      </div>
+      <div class="col">
+        <h3>Lưu trữ</h3>
+        <div class="node"><strong>cafeflow.dat</strong><small>Snapshot toàn bộ dữ liệu (Java Serialization), tự khôi phục khi khởi động lại</small></div>
+        <div class="node"><strong>data/receipts/</strong><small>Hóa đơn UTF-8 cho mỗi lần thanh toán</small></div>
+        <div class="node"><strong>server-audit.log</strong><small>Nhật ký thao tác: ai, làm gì, lúc nào</small></div>
+        <a class="btn line full" href="mo-hinh.html" style="margin-top:4px">Xem sơ đồ chi tiết từng giao thức →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tinh-nang">
+  <div class="wrap">
+    <div class="eyebrow">Tính năng</div>
+    <h2>Mỗi người trong quán có màn hình của riêng mình</h2>
+    <p class="lead">Một tài khoản được gán một hoặc nhiều vai trò. Giao diện chỉ hiện những gì vai trò đó được phép làm, và server cũng kiểm tra lại quyền ở mỗi yêu cầu.</p>
+    <div class="roles">
+      <div class="role">
+        <div class="ic" style="background:#fbeee3;color:#9a4f1f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></div>
+        <h3>Khách hàng</h3>
+        <ul><li>Quét mã QR riêng của bàn, không cần cài app</li><li>Chọn size, đường, đá, topping</li><li>Theo dõi trạng thái từng món</li><li>Gọi nhân viên, yêu cầu thanh toán</li><li>Hiện mã VietQR đúng số tiền</li></ul>
+      </div>
+      <div class="role">
+        <div class="ic" style="background:#e4edfb;color:#1d4f9c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+        <h3>Phục vụ</h3>
+        <ul><li>Sơ đồ 12 bàn theo 3 khu vực, màu theo trạng thái</li><li>Mở bàn, gọi món hộ khách</li><li>Mở khóa / đổi mã QR khi khách đổi máy</li><li>Nhận yêu cầu “gọi nhân viên” tức thì</li></ul>
+      </div>
+      <div class="role">
+        <div class="ic" style="background:#e6f3ea;color:#1f6b3d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M6 2v3M10 2v3M14 2v3"/></svg></div>
+        <h3>Pha chế</h3>
+        <ul><li>Hàng chờ FIFO, đơn mới tự xuất hiện</li><li>Phiếu có số phút chờ, cảnh báo “Chờ lâu” sau 10 phút</li><li>Đổi trạng thái: đang làm, xong, đã giao</li><li>Hủy món kèm lý do</li></ul>
+      </div>
+      <div class="role new">
+        <div class="ic" style="background:#fdf1dc;color:#b9770e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M21 3l-7 7"/><path d="M8 21H3v-5"/><path d="M3 21l7-7"/></svg></div>
+        <h3>Chuyển / gộp bàn <span class="tag-new">Mới</span></h3>
+        <ul><li>Chuyển nguyên phiên sang bàn trống</li><li>Gộp nhiều bàn vào một hóa đơn</li><li>Tự nhả khóa QR của bàn cũ</li><li>Mang theo cả yêu cầu gọi nhân viên chưa xử lý</li></ul>
+      </div>
+      <div class="role new">
+        <div class="ic" style="background:#f6e6f3;color:#86307a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></div>
+        <h3>Thu ngân · Voucher · VietQR <span class="tag-new">Mới</span></h3>
+        <ul><li>Mã giảm theo % (có trần) hoặc số tiền cố định</li><li>Giảm tay bắt buộc ghi lý do</li><li>Tiền mặt: gợi ý mệnh giá, tính tiền thừa</li><li>VietQR động chuẩn EMVCo / NAPAS 247, CRC-16</li><li>In hóa đơn UTF-8</li></ul>
+      </div>
+      <div class="role new">
+        <div class="ic" style="background:#ece7e1;color:#5d5249"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15v3M11 11v7M15 7v11M19 12v6"/></svg></div>
+        <h3>Quản lý · Biểu đồ <span class="tag-new">Mới</span></h3>
+        <ul><li>Doanh thu thực nhận theo giờ, theo 7 / 30 ngày</li><li>Top món bán chạy, cơ cấu tiền mặt / chuyển khoản</li><li>Tổng tiền đã giảm bằng voucher</li><li>Quản lý thực đơn, nhân viên, phân quyền</li><li>Biểu đồ tự vẽ bằng Java2D và CSS</li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="giao-dien">
+  <div class="wrap">
+    <div class="eyebrow">Giao diện</div>
+    <h2>Ảnh chụp từ bản chạy thật</h2>
+    <p class="lead">Bấm vào ảnh để phóng to. Dữ liệu trong ảnh là dữ liệu mẫu của quán, tài khoản ngân hàng là số demo.</p>
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-g="g-phone">Web QR của khách</button>
+      <button class="tab" data-g="g-pos">Web POS nhân viên</button>
+      <button class="tab" data-g="g-desk">App Desktop</button>
+      <button class="tab" data-g="g-server">Server</button>
+    </div>
+    <div class="gal phones on" id="g-phone">
+      <figure class="ph"><img loading="lazy" src="img/web-menu.jpg" alt="Thực đơn trên điện thoại khách"><figcaption><b>Thực đơn theo bàn.</b> Tìm kiếm, lọc theo nhóm, thêm món một chạm.</figcaption></figure>
+      <figure class="ph"><img loading="lazy" src="img/web-orders.jpg" alt="Đơn của bàn"><figcaption><b>Đơn của bàn.</b> Trạng thái từng món, tổng tiền, chọn cách thanh toán.</figcaption></figure>
+    </div>
+    <div class="gal" id="g-pos">
+      <figure><img loading="lazy" src="img/web-tables.jpg" alt="Sơ đồ bàn trên Web POS"><figcaption><b>Sơ đồ bàn.</b> 12 bàn, màu theo trạng thái, mở / khóa mã QR.</figcaption></figure>
+      <figure><img loading="lazy" src="img/web-transfer.jpg" alt="Chuyển hoặc gộp bàn"><figcaption><b>Chuyển / gộp bàn.</b> Chọn bàn đích, server gộp phiên và hóa đơn.</figcaption></figure>
+      <figure><img loading="lazy" src="img/web-cashier.jpg" alt="Thu ngân trên Web POS"><figcaption><b>Thu ngân.</b> Voucher, giảm tay có lý do, tiền mặt và tiền thừa.</figcaption></figure>
+      <figure><img loading="lazy" src="img/web-vietqr.jpg" alt="Mã VietQR khi thanh toán"><figcaption><b>VietQR.</b> Mã chuyển khoản đúng số tiền và nội dung của từng bàn.</figcaption></figure>
+      <figure style="grid-column:1/-1"><img loading="lazy" src="img/web-manager.jpg" alt="Báo cáo quản lý trên Web POS"><figcaption><b>Quản lý.</b> KPI trong ngày, biểu đồ theo giờ và 7 ngày, top món, danh sách voucher.</figcaption></figure>
+    </div>
+    <div class="gal" id="g-desk">
+      <figure><img loading="lazy" src="img/desk-waiter.jpg" alt="Màn hình phục vụ"><figcaption><b>Phục vụ.</b> Sơ đồ bàn và gọi món tại chỗ.</figcaption></figure>
+      <figure><img loading="lazy" src="img/desk-barista.jpg" alt="Quầy pha chế"><figcaption><b>Quầy pha chế.</b> Phiếu theo thời gian chờ, cảnh báo đơn chờ lâu.</figcaption></figure>
+      <figure><img loading="lazy" src="img/desk-cashier.jpg" alt="Thu ngân desktop"><figcaption><b>Thu ngân.</b> Áp voucher và hiện VietQR ngay tại quầy.</figcaption></figure>
+      <figure><img loading="lazy" src="img/desk-manager.jpg" alt="Tổng quan doanh thu"><figcaption><b>Tổng quan doanh thu.</b> Lấy dữ liệu qua Java RMI, biểu đồ Java2D.</figcaption></figure>
+      <figure><img loading="lazy" src="img/desk-week.jpg" alt="Doanh thu 7 ngày"><figcaption><b>Doanh thu 7 ngày.</b> Đổi khoảng thời gian bằng một nút bấm.</figcaption></figure>
+      <figure><img loading="lazy" src="img/desk-network.jpg" alt="Tab hệ thống mạng"><figcaption><b>Hệ thống mạng.</b> Theo dõi kết nối TCP, gói multicast, thử mất mạng.</figcaption></figure>
+    </div>
+    <div class="gal" id="g-server">
+      <figure style="grid-column:1/-1"><img loading="lazy" src="img/server.jpg" alt="Cửa sổ CaféFlow Server"><figcaption><b>Trung tâm điều phối.</b> 12 mã QR, KPI trong ngày, thiết bị đang kết nối, nhật ký hệ thống.</figcaption></figure>
+      <figure><img loading="lazy" src="img/login.jpg" alt="Màn hình đăng nhập"><figcaption><b>Đăng nhập App nhân viên.</b> Chọn server trong LAN và tài khoản theo vai trò.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <div class="eyebrow">Thử ngay</div>
+    <h2>Đặt món như khách ngồi ở Bàn 03</h2>
+    <p class="lead">Bản mô phỏng chạy hoàn toàn trong trình duyệt, dùng đúng thực đơn, tùy chọn và mã giảm giá của hệ thống. Bên phải là những gì server thật làm ở từng bước.</p>
+    <div class="demo">
+      <div class="phone-frame">
+        <div class="screen" id="scr">
+          <div class="toast" id="toast"></div>
+          <div class="scr-head">
+            <div class="row"><div><h4>CaféFlow</h4><small>Bàn 03 · Tầng trệt</small></div><button class="callbtn" id="callStaff">Gọi nhân viên</button></div>
+            <div class="seg"><button class="on" data-v="menu">Thực đơn</button><button data-v="orders">Đơn của bàn<span class="badge" id="obadge" hidden>0</span></button></div>
+          </div>
+          <div class="scr-body" id="body"></div>
+          <div class="cartbar" id="cartbar"><span id="cartcount"></span><span id="carttotal"></span></div>
+          <div class="sheet-bg" id="sheetbg"></div>
+          <div class="sheet" id="sheet"></div>
+        </div>
+      </div>
+      <div class="explain">
+        <div class="ex" data-ex="scan"><b>1 · Quét mã QR của bàn</b><p>Mã chứa đường dẫn <code>/q/B03?k=&lt;token&gt;</code>. Server khóa bàn cho đúng điện thoại này; máy khác quét trùng nhận <code>HTTP 409</code>. Không gọi món trong 5 phút thì tự nhả khóa.</p></div>
+        <div class="ex" data-ex="pick"><b>2 · Chọn món và tùy chỉnh</b><p>Thực đơn, giá và nhóm tùy chọn (size, đường, đá, topping) lấy từ <code>GET /api/menu</code>. Giá cuối = giá gốc + phụ thu tùy chọn.</p></div>
+        <div class="ex" data-ex="send"><b>3 · Gửi đơn</b><p><code>POST /api/order</code> kèm <code>requestId</code>. Server băm SHA-256 để chặn gửi trùng khi mạng chập chờn, rồi đẩy đơn tới Quầy pha chế qua TCP và phát tín hiệu UDP multicast để mọi máy cập nhật.</p></div>
+        <div class="ex" data-ex="track"><b>4 · Theo dõi trạng thái</b><p>Pha chế bấm “Đang làm”, “Xong”, phục vụ bấm “Đã giao”. Điện thoại khách tự cập nhật mà không cần tải lại trang.</p></div>
+        <div class="ex" data-ex="pay"><b>5 · Thanh toán</b><p>Thu ngân áp voucher, nhận tiền mặt hoặc hiện mã VietQR đúng số tiền. Thử các mã <span class="mono">GIAM10</span>, <span class="mono">GIAM20K</span>, <span class="mono">SINHVIEN</span> trong giỏ hàng. Mã <span class="mono">HAPPYHOUR</span> đang tắt.</p></div>
+        <p class="note">Bản demo không kết nối server. Muốn chạy thật trong mạng LAN, xem phần cài đặt bên dưới.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="tai-lieu">
+  <div class="wrap">
+    <div class="eyebrow">Tài liệu</div>
+    <h2>Báo cáo, slide và mô hình hệ thống</h2>
+    <div class="docs">
+      <a class="doc" href="docs/BaoCao_CafeFlow.docx" download><span class="ft" style="background:#2b579a">DOCX</span><span><b>Báo cáo đồ án</b><small>Báo cáo Lập trình Mạng đầy đủ · 1,7 MB</small></span></a>
+      <a class="doc" href="docs/ThuyetTrinh_DoAn_CafeFlow.pptx" download><span class="ft" style="background:#c43e1c">PPTX</span><span><b>Slide thuyết trình đồ án</b><small>20 slide, có chuyển bàn, voucher, VietQR, biểu đồ · 1,6 MB</small></span></a>
+      <a class="doc" href="docs/TrinhBay_SanPham_CafeFlow.pptx" download><span class="ft" style="background:#c43e1c">PPTX</span><span><b>Slide trình bày sản phẩm</b><small>Ứng dụng thực tế, ảnh chụp màn hình · 2,9 MB</small></span></a>
+      <a class="doc" href="mo-hinh.html"><span class="ft" style="background:var(--caramel)">HTML</span><span><b>Mô hình tổng thể (tương tác)</b><small>Luồng dữ liệu từng giao thức, xem ngay trên web</small></span></a>
+      <a class="doc" href="docs/MoHinh_TongThe_CafeFlow.pdf" target="_blank" rel="noopener"><span class="ft" style="background:#b3322a">PDF</span><span><b>Mô hình tổng thể (PDF)</b><small>Bản in của sơ đồ kiến trúc · 0,4 MB</small></span></a>
+      <a class="doc" href="https://github.com/duy145289/CafeFlow" target="_blank" rel="noopener"><span class="ft" style="background:#231b16">GIT</span><span><b>Mã nguồn trên GitHub</b><small>README, tài liệu ôn tập bảo vệ, toàn bộ code và test</small></span></a>
+    </div>
+  </div>
+</section>
+
+<section id="cai-dat">
+  <div class="wrap">
+    <div class="eyebrow">Chạy thử trong LAN</div>
+    <h2>Cần JDK 17 hoặc 21, không cần cài gì thêm</h2>
+    <div class="run">
+      <div class="term"><div class="os">macOS / Linux</div><span class="c"># lấy mã nguồn</span><br>git clone https://github.com/duy145289/CafeFlow.git<br>cd CafeFlow<br><span class="c"># server: TCP 8888 · HTTP 8080 · RMI 1099 · UDP 9876</span><br>./scripts/mac-run-server.sh<br><span class="c"># app nhân viên (máy khác trong LAN cũng được)</span><br>./scripts/mac-run-client.sh<br><span class="c"># chạy 41 bài kiểm thử</span><br>./scripts/mac-run-tests.sh</div>
+      <div class="term"><div class="os">Windows</div><span class="c">:: lấy mã nguồn</span><br>git clone https://github.com/duy145289/CafeFlow.git<br>cd CafeFlow<br><span class="c">:: server</span><br>.\scripts\win-run-server.bat<br><span class="c">:: app nhân viên</span><br>.\scripts\win-run-client.bat<br><span class="c">:: chạy 41 bài kiểm thử</span><br>.\scripts\win-run-tests.bat</div>
+    </div>
+    <div class="callout">Điện thoại phải dùng <b>cùng Wi-Fi</b> với máy chạy server. Mở <span class="mono">http://&lt;IP-LAN&gt;:8080/staff</span> cho Web POS, hoặc bấm <b>Trang In 12 Mã QR</b> trên cửa sổ Server để in thẻ để bàn.</div>
+  </div>
+</section>
+
+<section class="alt" id="nhom" style="padding:64px 0">
+  <div class="wrap">
+    <div class="eyebrow">Nhóm thực hiện</div>
+    <h2>Môn Lập trình Mạng · HUTECH</h2>
+    <div class="team">
+      <div class="person"><span class="av">NC</span><span><b>Nguyễn Văn Cẩn</b><small>Giảng viên hướng dẫn</small></span></div>
+      <div class="person"><span class="av">TD</span><span><b>Nguyễn Trường Duy</b><small>Thành viên</small></span></div>
+      <div class="person"><span class="av">GK</span><span><b>Trương Gia Kỳ</b><small>Thành viên</small></span></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span><span class="mark" style="display:inline-grid;width:26px;height:26px;font-size:11px;vertical-align:middle;margin-right:8px">CF</span>CaféFlow · Đồ án Lập trình Mạng, HUTECH 2026</span>
+    <span><a href="mo-hinh.html">Mô hình tổng thể</a> · <a href="https://github.com/duy145289/CafeFlow" target="_blank" rel="noopener">GitHub</a></span>
+  </div>
+</footer>
+
+<div class="lb" id="lb"><img id="lbimg" alt=""></div>
+
+<script>
+/* ---------- gallery ---------- */
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
+  document.querySelectorAll('.gal').forEach(g=>g.classList.toggle('on',g.id===t.dataset.g));
+}));
+const lb=document.getElementById('lb'),lbimg=document.getElementById('lbimg');
+document.querySelectorAll('figure img').forEach(i=>i.addEventListener('click',()=>{lbimg.src=i.src;lbimg.alt=i.alt;lb.classList.add('on')}));
+lb.addEventListener('click',()=>lb.classList.remove('on'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){lb.classList.remove('on');closeSheet()}});
+
+/* ---------- demo data (khớp SeedData.java) ---------- */
+const O=(id,n,p)=>({id,n,p});
+const G={
+  size:{n:'Size',req:true,multi:false,o:[O('S','Size S',0),O('M','Size M',5000),O('L','Size L',10000)]},
+  temp:{n:'Nhiệt độ',req:true,multi:false,o:[O('ICE','Đá',0),O('LESS','Ít đá',0),O('HOT','Nóng',0)]},
+  sugar:{n:'Mức đường',req:false,multi:false,o:[O('100','100% đường',0),O('70','70% đường',0),O('50','50% đường',0),O('0','Không đường',0)]},
+  cfTop:{n:'Topping thêm',req:false,multi:true,o:[O('SHOT','Thêm Espresso shot',12000),O('CREAM','Kem sữa mặn',8000)]},
+  teaTop:{n:'Topping thêm',req:false,multi:true,o:[O('PEARL','Trân châu trắng',7000),O('CHEESE','Kem cheese',10000),O('PEACH','Thạch đào',7000)]},
+  blSize:{n:'Size',req:true,multi:false,o:[O('M','Size M',0),O('L','Size L',8000)]},
+  blTop:{n:'Topping thêm',req:false,multi:true,o:[O('WHIP','Kem tươi whipping',6000),O('PEARL','Trân châu trắng',7000)]},
+  serve:{n:'Cách dùng',req:false,multi:false,o:[O('WARM','Hâm nóng',0),O('COLD','Dùng lạnh',0)]}
+};
+const GROUPS={c:['size','temp','sugar','cfTop'],t:['size','sugar','teaTop'],b:['blSize','blTop'],k:['serve']};
+const CATS=[['all','Tất cả'],['c','Cà phê'],['t','Trà & Trà sữa'],['b','Đá xay'],['k','Bánh ngọt']];
+const M=[
+ ['Cà phê Sữa Đá','c',29000,'Cà phê phin đậm đà hòa quyện sữa đặc'],
+ ['Cà phê Đen Đá','c',25000,'Cà phê Robusta rang mộc nguyên chất'],
+ ['Bạc Xỉu','c',32000,'Nhiều sữa tươi béo mịn cùng cốt cà phê thơm'],
+ ['Americano','c',35000,'Espresso pha loãng chuẩn vị thanh mát'],
+ ['Latte Nóng / Đá','c',45000,'Espresso cùng sữa tươi đánh bọt mịn'],
+ ['Trà Đào Cam Sả','t',42000,'Trà đen ủ lạnh cùng đào miếng và sả thơm'],
+ ['Trà Vải Hoa Hồng','t',42000,'Hương hoa hồng dịu nhẹ kết hợp vải thiều'],
+ ['Trà Sữa Ô Long','t',39000,'Ô long nướng đậm vị trà kết hợp sữa béo'],
+ ['Hồng Trà Macchiato','t',45000,'Hồng trà thanh mát phủ lớp kem cheese mặn'],
+ ['Matcha Đá Xay','b',52000,'Bột matcha Nhật Bản xay mịn cùng sữa tươi'],
+ ['Chocolate Đá Xay','b',49000,'Sô cô la đắng ngọt vừa kết hợp đá xay'],
+ ['Croissant Bơ Pháp','k',35000,'Bánh sừng trâu nhiều lớp giòn rụm'],
+ ['Tiramisu Cacao','k',45000,'Bánh lạnh hương cà phê và phô mai mascarpone']
+].map((r,i)=>({id:i,n:r[0],cat:r[1],p:r[2],d:r[3]}));
+const VOUCHERS={
+  GIAM10:{name:'Ưu đãi thành viên 10%',pct:10,cap:30000,min:0,on:true},
+  GIAM20K:{name:'Giảm 20K cho hóa đơn từ 100K',fixed:20000,min:100000,on:true},
+  SINHVIEN:{name:'Ưu đãi học sinh – sinh viên 15%',pct:15,cap:25000,min:0,on:true},
+  HAPPYHOUR:{name:'Happy Hour 14h–16h giảm 20%',pct:20,cap:40000,min:50000,on:false}
+};
+const ICON={c:'<path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M6 2v3M10 2v3M14 2v3"/>',
+ t:'<path d="M5 8h14l-1.5 12a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2z"/><path d="M12 8l3-6"/>',
+ b:'<path d="M6 8h12l-2 13H8z"/><path d="M5 8a7 4 0 0 1 14 0"/>',
+ k:'<path d="M3 17h18l-2-8H5z"/><path d="M8 9V6M12 9V5M16 9V6"/>'};
+const money=n=>n.toLocaleString('vi-VN')+' đ';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- demo state ---------- */
+let view='menu',cat='all',q='',cart=[],orders=[],voucher=null,sel=null,qty=1,payStep=false;
+const $=id=>document.getElementById(id);
+const body=$('body'),sheet=$('sheet'),bg=$('sheetbg');
+function hl(k){document.querySelectorAll('.ex').forEach(e=>e.classList.toggle('hl',e.dataset.ex===k))}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),1800)}
+hl('scan');
+
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.v;render()}));
+$('callStaff').addEventListener('click',()=>toast('Đã báo nhân viên tới Bàn 03'));
+$('cartbar').addEventListener('click',openCart);
+bg.addEventListener('click',closeSheet);
+
+function render(){
+  document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  const ob=$('obadge');ob.hidden=!orders.length;ob.textContent=orders.reduce((s,o)=>s+o.lines.length,0);
+  if(view==='menu'){
+    const list=M.filter(m=>(cat==='all'||m.cat===cat)&&m.n.toLowerCase().includes(q.toLowerCase()));
+    body.innerHTML=`<input class="search" id="q" placeholder="Tìm cà phê, trà, bánh ngọt..." value="${esc(q)}">
+      <div class="cats">${CATS.map(c=>`<button data-c="${c[0]}" class="${c[0]===cat?'on':''}">${c[1]}</button>`).join('')}</div>
+      ${list.map(m=>`<div class="item"><div class="thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[m.cat]}</svg></div>
+        <div class="info"><b>${m.n}</b><p>${m.d}</p><span>${money(m.p)}</span></div><button class="add" data-id="${m.id}" aria-label="Thêm ${esc(m.n)}">+</button></div>`).join('')||'<div class="empty">Không tìm thấy món phù hợp</div>'}`;
+    const qi=$('q');qi.addEventListener('input',e=>{q=e.target.value;const pos=qi.selectionStart;render();const n=$('q');n.focus();n.setSelectionRange(pos,pos)});
+    body.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>{cat=b.dataset.c;render()}));
+    body.querySelectorAll('.add').forEach(b=>b.addEventListener('click',()=>openItem(+b.dataset.id)));
+  }else{
+    if(!orders.length){body.innerHTML='<div class="empty">Bàn chưa có đơn nào.<br>Chọn món ở tab Thực đơn.</div>';}
+    else{
+      const sub=orders.reduce((s,o)=>s+o.total,0);
+      const labels=['Chờ pha chế','Đang pha chế','Sẵn sàng','Đã phục vụ'];
+      body.innerHTML=orders.map((o,i)=>`<div class="order"><div class="h"><span>Lượt gọi ${i+1} · ${o.time}</span><span class="pill st${o.st}">${labels[o.st]}</span></div>
+        ${o.lines.map(l=>`<div class="line"><span>${l.qty}× ${esc(l.n)}<small>${esc(l.opts)}</small></span><span>${money(l.unit*l.qty)}</span></div>`).join('')}
+        <div class="timeline">${[0,1,2,3].map(k=>`<i class="${k<=o.st?'on':''}"></i>`).join('')}</div></div>`).join('')
+        + payBlock(sub);
+      const pb=$('payBtn');if(pb)pb.addEventListener('click',()=>{payStep=true;hl('pay');render()});
+      body.querySelectorAll('[data-pm]').forEach(b=>b.addEventListener('click',()=>{
+        toast(b.dataset.pm==='cash'?'Đã báo thu ngân: thanh toán tiền mặt':'Thu ngân sẽ hiện mã VietQR đúng số tiền');}));
+    }
+  }
+  const n=cart.reduce((s,l)=>s+l.qty,0);
+  $('cartbar').classList.toggle('on',n>0&&view==='menu');
+  $('cartcount').textContent=`Giỏ hàng · ${n} món`;
+  $('carttotal').textContent=money(cart.reduce((s,l)=>s+l.unit*l.qty,0));
+}
+function payBlock(sub){
+  const d=discount(sub);
+  return `<div class="order"><div class="tot"><span>Tạm tính</span><span>${money(sub)}</span></div>
+    ${d?`<div class="tot" style="color:var(--green)"><span>Voucher ${voucher}</span><span>-${money(d)}</span></div>`:''}
+    <div class="tot big"><span>Cần trả</span><span>${money(sub-d)}</span></div>
+    ${payStep?`<div class="opts" style="margin-top:10px"><button data-pm="cash">Tiền mặt</button><button data-pm="bank">Chuyển khoản · VietQR</button></div>`
+      :`<button class="btn dark full" id="payBtn">Yêu cầu thanh toán</button>`}</div>`;
+}
+function discount(sub){
+  const v=voucher&&VOUCHERS[voucher];if(!v||sub<v.min)return 0;
+  if(v.fixed)return Math.min(v.fixed,sub);
+  return Math.min(Math.round(sub*v.pct/100),v.cap);
+}
+function openItem(id){
+  hl('pick');
+  const m=M[id];sel={m,choice:{}};qty=1;
+  GROUPS[m.cat].forEach(g=>{const gr=G[g];sel.choice[g]=gr.req?[gr.o[0].id]:[]});
+  drawItem();showSheet();
+}
+function unitPrice(){
+  let p=sel.m.p;GROUPS[sel.m.cat].forEach(g=>sel.choice[g].forEach(id=>{p+=G[g].o.find(o=>o.id===id).p}));return p;
+}
+function drawItem(){
+  const m=sel.m;
+  sheet.innerHTML=`<h5>${m.n}</h5><div class="sub">${m.d}</div>
+    ${GROUPS[m.cat].map(g=>{const gr=G[g];return `<div class="og"><div class="lbl">${gr.n}<i>${gr.req?'Bắt buộc':gr.multi?'Chọn nhiều':'Tùy chọn'}</i></div>
+      <div class="opts">${gr.o.map(o=>`<button data-g="${g}" data-o="${o.id}" class="${sel.choice[g].includes(o.id)?'on':''}">${o.n}${o.p?' +'+(o.p/1000)+'k':''}</button>`).join('')}</div></div>`}).join('')}
+    <div class="og"><div class="lbl">Số lượng</div><div class="qty"><button id="qm">−</button><b id="qv">${qty}</b><button id="qp">+</button></div></div>
+    <button class="btn primary full" id="addCart">Thêm vào giỏ · ${money(unitPrice()*qty)}</button>`;
+  sheet.querySelectorAll('[data-g]').forEach(b=>b.addEventListener('click',()=>{
+    const g=b.dataset.g,o=b.dataset.o,gr=G[g],cur=sel.choice[g];
+    if(gr.multi){sel.choice[g]=cur.includes(o)?cur.filter(x=>x!==o):[...cur,o]}
+    else{sel.choice[g]=cur[0]===o&&!gr.req?[]:[o]}
+    drawItem();
+  }));
+  $('qm').onclick=()=>{qty=Math.max(1,qty-1);drawItem()};
+  $('qp').onclick=()=>{qty=Math.min(20,qty+1);drawItem()};
+  $('addCart').onclick=()=>{
+    const opts=GROUPS[sel.m.cat].flatMap(g=>sel.choice[g].map(id=>G[g].o.find(o=>o.id===id).n)).join(', ');
+    const key=sel.m.id+'|'+opts,ex=cart.find(l=>l.key===key);
+    if(ex)ex.qty+=qty;else cart.push({key,n:sel.m.n,opts,unit:unitPrice(),qty});
+    closeSheet();toast('Đã thêm '+sel.m.n);render();
+  };
+}
+function openCart(){
+  const sub=cart.reduce((s,l)=>s+l.unit*l.qty,0);
+  const prev=orders.reduce((s,o)=>s+o.total,0);
+  const d=discount(sub+prev);
+  sheet.innerHTML=`<h5>Giỏ hàng · Bàn 03</h5><div class="sub">Kiểm tra lại trước khi gửi xuống quầy</div>
+    ${cart.map((l,i)=>`<div class="line"><span>${l.qty}× ${esc(l.n)}<small>${esc(l.opts)||'Mặc định'}</small></span><span>${money(l.unit*l.qty)} <button class="callbtn" data-rm="${i}" style="margin-left:6px;padding:2px 7px">×</button></span></div>`).join('')}
+    <div class="vrow"><input id="vin" placeholder="Mã giảm giá (VD: GIAM10)" value="${voucher||''}"><button id="vbtn">Áp dụng</button></div>
+    <div class="vmsg" id="vmsg">${voucher?`<span style="color:var(--green)">${VOUCHERS[voucher].name}</span>`:'<span class="note">Thu ngân áp mã khi thanh toán; ở đây cho thử trước.</span>'}</div>
+    <div style="margin-top:10px">${prev?`<div class="tot"><span>Đã gọi trước đó</span><span>${money(prev)}</span></div>`:''}
+    <div class="tot"><span>Lượt này</span><span>${money(sub)}</span></div>
+    ${d?`<div class="tot" style="color:var(--green)"><span>Giảm (${voucher})</span><span>-${money(d)}</span></div>`:''}
+    <div class="tot big"><span>Tạm tính cả bàn</span><span>${money(sub+prev-d)}</span></div></div>
+    <button class="btn primary full" id="send">Gửi đơn xuống quầy</button>`;
+  sheet.querySelectorAll('[data-rm]').forEach(b=>b.addEventListener('click',()=>{cart.splice(+b.dataset.rm,1);if(!cart.length){closeSheet();render()}else{openCart();render()}}));
+  $('vbtn').onclick=()=>{
+    const code=$('vin').value.trim().toUpperCase(),v=VOUCHERS[code],tot=sub+prev;
+    if(!code){voucher=null;openCart();return}
+    if(!v){$('vmsg').innerHTML='<span style="color:var(--red)">Mã không tồn tại</span>';return}
+    if(!v.on){$('vmsg').innerHTML='<span style="color:var(--red)">Mã đang tạm tắt</span>';return}
+    if(tot<v.min){$('vmsg').innerHTML=`<span style="color:var(--red)">Cần hóa đơn từ ${money(v.min)}</span>`;return}
+    voucher=code;openCart();
+  };
+  $('send').onclick=sendOrder;
+  showSheet();
+}
+function sendOrder(){
+  hl('send');
+  const now=new Date();
+  const o={lines:cart,total:cart.reduce((s,l)=>s+l.unit*l.qty,0),st:0,time:now.toTimeString().slice(0,5)};
+  orders.push(o);cart=[];payStep=false;closeSheet();view='orders';render();toast('Đơn đã tới Quầy pha chế');
+  [2600,5600,8600].forEach((t,k)=>setTimeout(()=>{o.st=k+1;if(k===0)hl('track');render()},t));
+}
+function showSheet(){sheet.classList.add('on');bg.classList.add('on')}
+function closeSheet(){sheet.classList.remove('on');bg.classList.remove('on')}
+render();
+</script>
+</body>
+</html>

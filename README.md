@@ -62,6 +62,19 @@ Quy ước tên script trong `scripts/`:
 ./scripts/mac-run-tests.sh      # Chạy bộ kiểm thử tự động
 ```
 
+### Dùng qua Internet (Cloudflare Tunnel, miễn phí)
+Muốn khách quét QR và nhân viên dùng Web POS từ mạng khác (4G, Wi-Fi khác), chạy server qua tunnel:
+```bash
+brew install cloudflared          # cài một lần
+./scripts/mac-run-online.sh       # mở tunnel + khởi động Server, 12 mã QR tự gắn link https://*.trycloudflare.com
+```
+- Máy chạy server phải bật suốt thời gian dùng; link đổi mỗi lần chạy lại (in lại mã QR từ `/qr-sheet`).
+- Chỉ cổng Web `8080` được mở ra Internet; TCP/RMI/UDP vẫn chỉ trong LAN. Request đi qua tunnel không được coi là truy cập tại máy chủ, nên `/qr-sheet` vẫn yêu cầu đăng nhập.
+- **Đổi mật khẩu mặc định `123456`** trước khi gửi link cho người khác.
+
+### Trang giới thiệu dự án (`site/`)
+Trang tĩnh giới thiệu kiến trúc, tính năng, ảnh chụp, demo gọi món mô phỏng và tài liệu tải về. Đưa lên Cloudflare: `npx wrangler login` rồi `./scripts/mac-deploy-site.sh` (script tự chép báo cáo, slide và mô hình tổng thể vào `site/`).
+
 ---
 
 ## 2. Tài khoản mẫu & Phân quyền (App Nhân viên)

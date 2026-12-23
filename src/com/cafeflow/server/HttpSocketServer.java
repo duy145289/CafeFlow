@@ -168,7 +168,10 @@ public class HttpSocketServer {
                 return;
             }
             totalHttpRequests.incrementAndGet();
-            boolean isLoopback = socket.getInetAddress() != null && socket.getInetAddress().isLoopbackAddress();
+            // Request qua reverse proxy / Cloudflare Tunnel cũng tới từ 127.0.0.1 nhưng thực chất là từ Internet,
+            // nên chỉ tin "máy chủ tự truy cập" khi không có header chuyển tiếp.
+            boolean viaProxy = req.headers.containsKey("cf-connecting-ip") || req.headers.containsKey("x-forwarded-for");
+            boolean isLoopback = !viaProxy && socket.getInetAddress() != null && socket.getInetAddress().isLoopbackAddress();
             HttpResponse resp = routeRequest(req, isLoopback);
             writeHttpResponse(out, resp);
         } catch (Exception ignored) {
